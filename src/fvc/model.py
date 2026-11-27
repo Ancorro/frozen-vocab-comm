@@ -47,10 +47,11 @@ class TLinear(nn.Linear):
         xn = xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + 1e-6)
         sx = 127.0 / xn.detach().abs().amax(-1, keepdim=True).clamp_min(1e-5)
         xq = _ste(xn, (xn * sx).round().clamp(-128, 127) / sx)
-        w = self.weight
+        w = self.weight.float()
         sw = 1.0 / w.detach().abs().mean().clamp_min(1e-5)
         wq = _ste(w, (w * sw).round().clamp(-1, 1) / sw)
-        return F.linear(xq.to(x.dtype), wq.to(x.dtype), self.bias)
+        bias = None if self.bias is None else self.bias.to(x.dtype)
+        return F.linear(xq.to(x.dtype), wq.to(x.dtype), bias)
 
 
 class FrozenVocabLM(nn.Module):
@@ -70,8 +71,8 @@ class FrozenVocabLM(nn.Module):
             self.seal = nn.Parameter(torch.zeros(V))
         else:
             self.register_buffer("seal", torch.zeros(V))
-        self.register_buffer("table_mu", torch.zeros(640))
-        self.register_buffer("table_W", torch.zeros(640, BITS))
+        self.register_buffer("table_mu", torch.zeros(d))
+        self.register_buffer("table_W", torch.zeros(d, BITS))
         self.inp = nn.Linear(BITS, d, bias=False)
         self.out = nn.Linear(d, BITS, bias=False)
         if arm == "C":
@@ -94,7 +95,7 @@ class FrozenVocabLM(nn.Module):
         return self.out(h)
 
     def logits_from_codes(self, c):
-        return (c @ self.table.T) / math.sqrt(BITS) + self.seal
+        return ((c.to(self.table.dtype) @ self.table.T) / math.sqrt(BITS)).float() + self.seal.float()
 
 
 def load_checkpoint(arm, path, device="cuda"):

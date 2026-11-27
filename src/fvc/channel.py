@@ -30,8 +30,12 @@ def sender_codes(X, ids):
 
 def make_message(kind, X, Y, ids, s, L, gen=None):
     """Code vectors for span positions s..s+L-1, shape (B, L, 512). X sees ids[:, :s+L]."""
+    if L < 1:
+        raise ValueError(f"need L >= 1, got L={L}")
     if kind == "true":
         return Y.table[ids[:, s:s + L]]
+    if s < 1:
+        raise ValueError(f"need s >= 1 for sender messages, got s={s}")
     c = sender_codes(X, ids[:, :s + L])[:, s - 1:s + L - 1]          # guesses of tokens s..s+L-1
     if kind == "soft":
         return c * (math.sqrt(BITS) / c.norm(dim=-1, keepdim=True).clamp_min(1e-6))
@@ -51,6 +55,8 @@ def make_message(kind, X, Y, ids, s, L, gen=None):
 def receiver_nll(Y, ids, s, L, msg, post):
     """Mean NLL of Y on the `post` tokens after the span, given prefix ids[:, :s], the message, and the true post
     tokens as they arrive. msg=None drops the span."""
+    if post < 1:
+        raise ValueError(f"need post >= 1, got post={post}")
     pre = Y.table[ids[:, :s]]
     after = ids[:, s + L:s + L + post + 1]
     parts = [pre] + ([msg.to(pre.dtype)] if msg is not None else []) + [Y.table[after[:, :-1]]]

@@ -51,4 +51,5 @@ for pair in a.pairs.split(","):
 
 out = pathlib.Path(a.out)
 out.parent.mkdir(parents=True, exist_ok=True)
-json.dump({"args": vars(a), "per_sequence_nll": res}, open(out, "w"))
+with open(out, "w", encoding="utf-8") as f:
+    json.dump({"args": vars(a), "per_sequence_nll": res}, f)
